@@ -28,6 +28,9 @@ jobs:
         run: |
           mkdir -p devices
           ln -sfn ../../hakios-fajita devices/fajita
+          ls -la ../hakios-fajita/hostbin
+          rm -f ../hakios-fajita/hostbin/bison
+          which bison && bison --version | head -n 1
           export PATH="$PWD/../hakios-fajita/hostbin:$PATH"
           python3 tools/hakios-config.py defconfig fajita
           PYTHONSAFEPATH=1 make kernel

@@ -21,9 +21,6 @@ jobs:
           ref: v0.9.1-beta
           path: hakios-fajita
 
-      - name: Install build deps
-        run: brew install ldid sevenzip zstd coreutils || true
-
       - name: Build hakios-kernel
         working-directory: hakios-xnu-kernel
         env:
@@ -67,7 +64,7 @@ jobs:
             -framework CoreFoundation -framework CoreMedia -framework CoreVideo -framework IOSurface -lobjc \
             -o obj/libhakios.media.dylib \
             src/inject_media.c src/camera_device.c src/camera_isp.c
-          ldid -S obj/libhakios.media.dylib
+          command -v ldid >/dev/null && ldid -S obj/libhakios.media.dylib || echo "sign locally on Gentoo with: ldid -S libhakios.media.dylib"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4

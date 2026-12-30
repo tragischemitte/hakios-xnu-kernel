@@ -32,6 +32,18 @@ jobs:
           python3 tools/hakios-config.py defconfig fajita
           PYTHONSAFEPATH=1 make kernel
 
+      - name: Dump logs on failure
+        if: failure()
+        working-directory: hakios-xnu-kernel
+        run: |
+          ls -la
+          ls -la xnu-deps || true
+          for f in xnu-deps/*.log; do
+            [ -f "$f" ] || continue
+            echo "=== $f (last 120 lines) ==="
+            tail -n 120 "$f"
+          done
+
       - name: Sanity-check hakios-kernel
         working-directory: hakios-xnu-kernel
         run: |

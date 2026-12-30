@@ -2737,7 +2737,7 @@ af_dac(uint32_t position)
 		return i2c_transfer(&cci_bus, af_chip_address, (uint8_t[]){ SA_POSITION_HIGH, (uint8_t)(code >> 8) }, 2, NULL, 0) &&
 		       i2c_transfer(&cci_bus, af_chip_address, (uint8_t[]){ SA_POSITION_LOW, (uint8_t)code }, 2, NULL, 0);
 	}
-	uint32_t dac = position * 2 > LC_DAC_MAX ? LC_DAC_MAX : position * 2;
+	uint32_t dac = position + 112 > LC_DAC_MAX ? LC_DAC_MAX : position + 112;
 
 	return i2c_transfer(&cci_bus, af_chip_address, (uint8_t[]){ LC_DAC, (uint8_t)(dac >> 8), (uint8_t)dac }, 3, NULL, 0);
 }
@@ -2748,8 +2748,8 @@ af_lc_ready(void)
 {
 	uint8_t reg = LC_READY, status = 0xff;
 
-	for (int i = 0; i < 50; i++) {
-		if (i2c_transfer(&cci_bus, hw->af_address, &reg, 1, &status, 1) && status == 0) {
+	for (int i = 0; i < 200; i++) {
+		if (i2c_transfer(&cci_bus, hw->af_address, &reg, 1, &status, 1) && (status & 0xe0) == 0) {
 			return true;
 		}
 		wait_ms(1);

@@ -41,8 +41,9 @@ import sys
 def symbols(data, v11=False):
     """The symbols: V3.0.1's 0x38 bytes { id, name[32], kind, ?, parent, offset, size } after a count at 0xa4 and the
     entries at 0xa8; V1.1.0's 0x40 bytes { id, name[32], kind, ?, ?, ?, parent, offset, size } after 0x9c and 0xa0."""
-    count = struct.unpack_from('<I', data, 0x9c if v11 else 0xa4)[0]
-    entries = [struct.unpack_from('<3I', data, (0xa0 if v11 else 0xa8) + 12 * i) for i in range(count)]
+    off = 0x2c if (v11 and b'Parameter' not in data[:0x60]) else (0x9c if v11 else 0xa4)
+    count = struct.unpack_from('<I', data, off)[0]
+    entries = [struct.unpack_from('<3I', data, off + 4 + 12 * i) for i in range(count)]
     table, pool = entries[0][1], entries[1][1]
     length = 0x40 if v11 else 0x38
     syms, order, at = {}, [], table
@@ -60,7 +61,7 @@ def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     data = open(sys.argv[1], 'rb').read()
-    v11 = data.startswith(b'QTI Chromatix Header') and b'ParameterParser V1.1.0' in data[:0x60]
+    v11 = data.startswith(b'QTI Chromatix Header') and (b'ParameterParser V1.1.0' in data[:0x60] or struct.unpack_from('<II', data, 0x28) == (0x30, 2))
     if not data.startswith(b'QTI Chromatix Header') or (b'Parameter Parser V3.0.1' not in data[:0x60] and not v11):
         sys.exit('camsensor.py: not a module file of the kind known here')
     syms, order, pool = symbols(data, v11)

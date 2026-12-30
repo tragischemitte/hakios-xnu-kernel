@@ -35,9 +35,11 @@ jobs:
           which bison && bison --version | head -n 1
           export PATH="$PWD/../hakios-fajita/hostbin:$PATH"
           python3 tools/hakios-config.py defconfig fajita
+          PYTHONSAFEPATH=1 make kernel
           PYTHONSAFEPATH=1 tools/mk-ath11k.sh fetch
           PYTHONSAFEPATH=1 tools/mk-ath10k.sh
           test -f xnu-deps/build/ath10k/out/ath10k.o
+          rm -f xnu-src/xnu-8796.121.2/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.* hakios-kernel
           PYTHONSAFEPATH=1 make kernel
 
       - name: Dump logs on failure

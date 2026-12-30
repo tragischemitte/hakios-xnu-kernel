@@ -1,0 +1,78 @@
+name: build-hakios-camera
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+
+jobs:
+  build:
+    runs-on: macos-15 # ARM64 runner with Xcode (free on public repos)
+    steps:
+      - name: Checkout kernel fork
+        uses: actions/checkout@v4
+        with:
+          path: hakios-xnu-kernel
+
+      - name: Checkout hakios-fajita (v0.9.1-beta)
+        uses: actions/checkout@v4
+        with:
+          repository: kiwiiiii-eth/hakios-fajita
+          ref: v0.9.1-beta
+          path: hakios-fajita
+
+      - name: Install build deps
+        run: brew install ldid sevenzip zstd coreutils || true
+
+      - name: Build hakios-kernel
+        working-directory: hakios-xnu-kernel
+        env:
+          HAKIOS_VERSION_SUFFIX: -v0.9.1-beta
+        run: |
+          mkdir -p devices
+          ln -sfn ../../hakios-fajita devices/fajita
+          export PATH="$PWD/../hakios-fajita/hostbin:$PATH"
+          python3 tools/hakios-config.py defconfig fajita
+          PYTHONSAFEPATH=1 make kernel
+
+      - name: Sanity-check hakios-kernel
+        working-directory: hakios-xnu-kernel
+        run: |
+          want=$(python3 tools/hakios-config.py builtin --sha)
+          have=$(strings -a hakios-kernel | grep -m1 '^hakios_builtin_args_sha=' | cut -d= -f2)
+          echo "args sha: want=$want have=$have"
+          test "$have" = "$want"
+          strings -a hakios-kernel | grep -q "BSD root: %s, major %d, minor %d (root_ufs)"
+
+      - name: Fetch iPhoneOS16.5.sdk
+        run: |
+          SDK="${THEOS:-$HOME/theos}/sdks/iPhoneOS16.5.sdk"
+          if [ ! -d "$SDK" ]; then
+            mkdir -p "${THEOS:-$HOME/theos}/sdks"
+            curl -fsSL https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz \
+              -o /tmp/iPhoneOS16.5.sdk.tar.xz
+            tar -xJf /tmp/iPhoneOS16.5.sdk.tar.xz -C "${THEOS:-$HOME/theos}/sdks"
+            rm -f /tmp/iPhoneOS16.5.sdk.tar.xz
+          fi
+
+      - name: Build libhakios.media.dylib
+        working-directory: hakios-xnu-kernel/userland
+        run: |
+          set -e
+          source ../xnu-env.sh
+          mkdir -p obj
+          SDK="${THEOS:-$HOME/theos}/sdks/iPhoneOS16.5.sdk"
+          xnu-clang -arch arm64 -isysroot "$SDK" -O2 \
+            -dynamiclib -install_name /redwood/lib/libhakios.media.dylib \
+            -framework CoreFoundation -framework CoreMedia -framework CoreVideo -framework IOSurface -lobjc \
+            -o obj/libhakios.media.dylib \
+            src/inject_media.c src/camera_device.c src/camera_isp.c
+          ldid -S obj/libhakios.media.dylib
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: hakios-fajita-camerafix
+          path: |
+            hakios-xnu-kernel/hakios-kernel
+            hakios-xnu-kernel/userland/obj/libhakios.media.dylib

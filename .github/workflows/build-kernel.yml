@@ -30,6 +30,8 @@ jobs:
           ln -sfn ../../hakios-fajita devices/fajita
           ls -la ../hakios-fajita/hostbin
           rm -f ../hakios-fajita/hostbin/bison
+          printf '%s\n' '#!/bin/sh' 'exec shasum -a 256 "$@"' > ../hakios-fajita/hostbin/sha256sum
+          chmod +x ../hakios-fajita/hostbin/sha256sum
           which bison && bison --version | head -n 1
           export PATH="$PWD/../hakios-fajita/hostbin:$PATH"
           python3 tools/hakios-config.py defconfig fajita

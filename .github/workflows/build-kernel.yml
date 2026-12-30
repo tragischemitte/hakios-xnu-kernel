@@ -35,6 +35,9 @@ jobs:
           which bison && bison --version | head -n 1
           export PATH="$PWD/../hakios-fajita/hostbin:$PATH"
           python3 tools/hakios-config.py defconfig fajita
+          PYTHONSAFEPATH=1 tools/mk-ath11k.sh fetch
+          PYTHONSAFEPATH=1 tools/mk-ath10k.sh
+          test -f xnu-deps/build/ath10k/out/ath10k.o
           PYTHONSAFEPATH=1 make kernel
 
       - name: Dump logs on failure
@@ -57,6 +60,9 @@ jobs:
           echo "args sha: want=$want have=$have"
           test "$have" = "$want"
           strings -a hakios-kernel | grep -q "BSD root: %s, major %d, minor %d (root_ufs)"
+          ath10k_n=$(strings -a hakios-kernel | grep -c ath10k)
+          echo "ath10k strings: $ath10k_n"
+          test "$ath10k_n" -gt 500
 
       - name: Fetch iPhoneOS16.5.sdk
         run: |
